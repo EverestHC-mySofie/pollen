@@ -42,17 +42,14 @@ module Pollen
     end
 
     # Writes what the socket takes without blocking. True when nothing is left to write.
-    def flush
+    def flush # rubocop:disable Naming/PredicateMethod -- it writes, then tells whether all went out
       until @buffer.empty?
         written = write(@buffer)
-        unless written.is_a?(Integer)
-          stalled!
-          return false
-        end
+        break stalled! unless written.is_a?(Integer)
 
         written!(written)
       end
-      true
+      @buffer.empty?
     end
 
     # True once the client closed its side. It sends nothing after its request, so end of file is all a
