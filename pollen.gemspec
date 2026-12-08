@@ -21,7 +21,12 @@ Gem::Specification.new do |spec|
     Dir['{app,config,db,lib}/**/*', 'MIT-LICENSE', 'Rakefile', 'README.md']
   end
 
-  spec.add_dependency 'rails', '>= 7.2.0'
+  # Only the frameworks Pollen uses (an engine, a model, a middleware), not the `rails` gem: it would
+  # install Action Cable, Action Mailbox and Action Text in every application using Pollen.
+  spec.add_dependency 'actionpack', '>= 7.2.0'
+  spec.add_dependency 'activerecord', '>= 7.2.0'
+  spec.add_dependency 'activesupport', '>= 7.2.0'
+  spec.add_dependency 'railties', '>= 7.2.0'
   spec.add_dependency 'redis'
   spec.metadata['rubygems_mfa_required'] = 'true'
 end
