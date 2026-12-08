@@ -45,7 +45,10 @@ module Pollen
     def flush
       until @buffer.empty?
         written = write(@buffer)
-        return stalled! unless written.is_a?(Integer)
+        unless written.is_a?(Integer)
+          stalled!
+          return false
+        end
 
         written!(written)
       end
@@ -83,11 +86,10 @@ module Pollen
       @stalled_since = nil
     end
 
+    # Raises once the socket has taken nothing for the write timeout
     def stalled!
       @stalled_since ||= now
       raise IOError, 'Client too slow, write timeout reached' if now - @stalled_since > @write_timeout
-
-      false
     end
 
     def write_chunk(data)
