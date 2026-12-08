@@ -192,6 +192,28 @@ Pollen provides a `pollen:prune_streams` Rails task typically run from a schedul
 task such as a Cron job. As _Stream_ objects are basically _ActiveRecord_ models,
 it is also possible to use plain-old ActiveRecord queries to delete oldest _Streams_.
 
+### Limits
+
+A Pollen server writes to its clients without ever blocking: a client that stops reading cannot
+stall the other streams. What a socket does not take at once is kept and written on the next
+ticks, and the server gives the connection up when that backlog grows past `max_write_buffer_size`
+bytes (1 MiB by default) or when the socket has taken nothing for `write_timeout` seconds (30).
+A client that closed its side is detected at the next heartbeat.
+
+An owner may keep `max_connections_per_owner` connections (10 by default, `nil` for no limit) open
+at once on a server process; the next ones get a `429 Too Many Requests` until one closes.
+
+```ruby
+Pollen.server.configure do |c|
+  c.write_timeout 30
+  c.max_write_buffer_size 1024 * 1024
+  c.max_connections_per_owner 10
+end
+```
+
+Each line of a payload is sent as its own `data:` field and line breaks are removed from event
+names, so a payload can't end its event early or forge another one.
+
 ### Configuration
 
 See the [wiki](https://github.com/EverestHC-mySofie/pollen/wiki/Configuration) for configuration options.

@@ -14,7 +14,12 @@ RSpec.describe Pollen::Configuration do
       config = described_class.new
       expect(config.concurrency).to eq 1
       expect(config.heartbeat).to eq 5
+      expect(config.write_timeout).to eq 30
+      expect(config.max_write_buffer_size).to eq 1024 * 1024
+      expect(config.max_connections_per_owner).to eq 10
       expect("/pollen/streams/#{SecureRandom.uuid}").to match config.route_regexp
+      expect("/pollen/streams/#{SecureRandom.uuid}/more").not_to match config.route_regexp
+      expect("/more/pollen/streams/#{SecureRandom.uuid}").not_to match config.route_regexp
     end
   end
 

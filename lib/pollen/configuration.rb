@@ -24,17 +24,24 @@ module Pollen
   class ServerConfiguration < Configuration
     UUID_REGEXP = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/
 
-    attr_reader :concurrency, :heartbeat, :route_regexp, :failed_subscriber_wait_time
+    attr_reader :concurrency, :heartbeat, :route_regexp, :failed_subscriber_wait_time,
+                :write_timeout, :max_write_buffer_size, :max_connections_per_owner
     attr_accessor :authenticator, :stream_loader
 
     def initialize
       super
       @concurrency = 1
       @heartbeat = 5
-      @route_regexp = %r{^/pollen/streams/(#{UUID_REGEXP})}
+      @route_regexp = %r{\A/pollen/streams/(#{UUID_REGEXP})\z}
       @authenticator = ->(_, _) {}
       @stream_loader = ->(owner, id, _request, _env) { Stream.find_by(owner: owner, id: id) }
-      @failed_subscriber_wait_time = 0
+      # Seconds before resubscribing to Redis after a failure, at least 1 after any other error
+      @failed_subscriber_wait_time = 1
+      # A client that takes nothing for this many seconds, or leaves this many bytes unread, is dropped
+      @write_timeout = Pusher::DEFAULT_WRITE_TIMEOUT
+      @max_write_buffer_size = Pusher::DEFAULT_MAX_BUFFER_SIZE
+      # Connections an owner may keep open at once on a server (process), nil for no limit
+      @max_connections_per_owner = 10
     end
   end
 

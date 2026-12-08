@@ -23,6 +23,19 @@ RSpec.describe Pollen::Subscriber do
       subscriber.start!
     end
 
+    it 'resubscribes after a lost connection to Redis' do
+      expect(redis).to receive(:psubscribe).and_raise(RedisClient::ConnectionError)
+      expect(subscriber).to receive(:sleep).with(1.0)
+      subscriber.start!
+    end
+
+    it 'resubscribes after any other error, waiting at least a second' do
+      server.configure { |c| c.failed_subscriber_wait_time 0 }
+      expect(redis).to receive(:psubscribe).and_raise('boom')
+      expect(subscriber).to receive(:sleep).with(1)
+      subscriber.start!
+    end
+
     describe 'subscribed to Redis' do
       let(:listener) { double }
       let(:uuid) { SecureRandom.uuid }
@@ -39,6 +52,12 @@ RSpec.describe Pollen::Subscriber do
 
       it 'drops message if stream ID could not be extracted' do
         expect(listener).to receive(:pmessage).and_yield(nil, 'pollen:streams:XXX', 'message:data')
+        expect(server).not_to receive(:push)
+        subscriber.start!
+      end
+
+      it 'drops message if the channel only starts with a stream ID' do
+        expect(listener).to receive(:pmessage).and_yield(nil, "pollen:streams:#{uuid}:more", 'message:data')
         expect(server).not_to receive(:push)
         subscriber.start!
       end

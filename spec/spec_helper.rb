@@ -21,5 +21,6 @@ RSpec.configure do |config|
     Pollen.common.instance_variable_set(:@configuration, nil)
     Pollen.controller.instance_variable_set(:@configuration, nil)
     Pollen.server.instance_variable_set(:@configuration, nil)
+    Pollen.server.instance_variable_set(:@connections, Hash.new(0))
   end
 end

@@ -20,12 +20,17 @@ module Pollen
     def resume_stream_fibers(stream_id, fibers, event, collector)
       fibers.each do |fiber|
         fiber.resume event
-      rescue FiberError
-        # The fiber is dead
-        collector[stream_id] ||= []
-        collector[stream_id] << fiber
-        Rails.logger.info "Closed connection for stream #{stream_id}"
+        collect(stream_id, fiber, collector) unless fiber.alive?
+      rescue StandardError => e
+        # FiberBody rescues everything: this only guards the other streams against a bug
+        Pollen.logger&.error "Fiber for stream #{stream_id} raised #{e.class}: #{e.message}"
+        collect(stream_id, fiber, collector)
       end
+    end
+
+    def collect(stream_id, fiber, collector)
+      (collector[stream_id] ||= []) << fiber
+      Rails.logger.info "Closed connection for stream #{stream_id}"
     end
 
     def prune(collector)
@@ -39,8 +44,9 @@ module Pollen
 
     def start_fiber!(connection)
       fiber = Fiber.new { |conn| FiberBody.new.execute!(conn) }
-      @fibers[connection.stream_id] ||= []
-      @fibers[connection.stream_id] << fiber.tap { |f| f.resume(connection) }
+      fiber.resume(connection)
+      # A fiber that ended at once (completed stream, client gone) is never resumed again
+      (@fibers[connection.stream_id] ||= []) << fiber if fiber.alive?
     end
   end
 end

@@ -16,14 +16,16 @@ require 'pollen/engine'
 
 module Pollen
   class IncomingConnection
-    attr_reader :stream_id, :socket, :event, :payload, :terminate_at
+    attr_reader :stream_id, :socket, :event, :payload, :terminate_at, :on_close
 
-    def initialize(stream_id, socket, event, payload, terminate_at)
+    # on_close: called once the connection is closed, to give its slot back (Server#reserve_connection)
+    def initialize(stream_id, socket, event, payload, terminate_at, on_close = nil) # rubocop:disable Metrics/ParameterLists
       @stream_id = stream_id
       @socket = socket
       @event = event
       @payload = payload
       @terminate_at = terminate_at
+      @on_close = on_close
     end
   end
 

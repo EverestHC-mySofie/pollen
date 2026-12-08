@@ -80,6 +80,12 @@ RSpec.describe Pollen::Server do
       executor.send(:start_loop)
     end
 
+    it 'keeps looping when a tick fails' do
+      expect(executor).to receive(:loop).and_yield
+      expect(executor).to receive(:next_tick).and_raise('boom')
+      expect { executor.send(:start_loop) }.not_to raise_error
+    end
+
     it 'proceeds the event loop and flushes incoming connections and events' do
       expect(Rails.logger).to receive(:info).with(/^Pushing data for stream/)
       expect(Rails.logger).to receive(:info).with(/^Creating connection for stream/)

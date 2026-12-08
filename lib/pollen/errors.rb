@@ -6,5 +6,6 @@ module Pollen
     class InvalidStreamStatus < StandardError; end
     class AuthenticationFailure < StandardError; end
     class StreamNotFound < StandardError; end
+    class TooManyConnections < StandardError; end
   end
 end

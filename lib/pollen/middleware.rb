@@ -3,6 +3,11 @@
 module Pollen
   class Middleware
     UUID_REGEXP = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/
+    REJECTIONS = {
+      Errors::AuthenticationFailure => [401, 'authentification failed'],
+      Errors::StreamNotFound => [404, 'stream not found'],
+      Errors::TooManyConnections => [429, 'too many connections for its owner']
+    }.freeze
 
     def initialize(app)
       @app = app
@@ -24,16 +29,31 @@ module Pollen
     private
 
     def authenticate_and_hijack(request, env, stream_id)
-      load_stream(stream_id, request, env).tap do |stream|
-        @server.accept(env['rack.hijack'].call, stream)
-      end
+      owner = authenticate_owner(stream_id, request, env)
+      stream = load_stream(owner, stream_id, request, env)
+      hijack(env, stream, reserve_connection(owner, stream_id))
       [200, {}, []]
-    rescue Errors::AuthenticationFailure
-      Pollen.logger&.info "Rejected connection to stream #{stream_id}, authentification failed"
-      [401, {}, []]
-    rescue Errors::StreamNotFound
-      Pollen.logger&.info "Rejected connection to stream #{stream_id}, stream not found"
-      [404, {}, []]
+    rescue *REJECTIONS.keys => e
+      reject(stream_id, e)
+    end
+
+    def reject(stream_id, error)
+      status, reason = REJECTIONS.fetch(error.class)
+      Pollen.logger&.info "Rejected connection to stream #{stream_id}, #{reason}"
+      [status, {}, []]
+    end
+
+    def hijack(env, stream, release)
+      @server.accept(env['rack.hijack'].call, stream, release)
+    rescue StandardError
+      release.call
+      raise
+    end
+
+    def reserve_connection(owner, stream_id)
+      @server.reserve_connection(owner).tap do |release|
+        raise Errors::TooManyConnections, "Too many connections, stream #{stream_id}" if release.nil?
+      end
     end
 
     def authenticate_owner(stream_id, request, env)
@@ -42,8 +62,8 @@ module Pollen
       end
     end
 
-    def load_stream(stream_id, request, env)
-      stream_loader.call(authenticate_owner(stream_id, request, env), stream_id, request, env).tap do |stream|
+    def load_stream(owner, stream_id, request, env)
+      stream_loader.call(owner, stream_id, request, env).tap do |stream|
         raise Errors::StreamNotFound, "Unable to find stream with ID #{stream_id}" if stream.nil?
       end
     end
